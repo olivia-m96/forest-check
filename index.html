@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f5c3f">
+</head>
+<body>
+<title>Forest Check</title>
+<style>
+/* Layout: one phone-width column; three screens (start, scan, result) swap in place; a hidden test menu for the facilitator. Single deliberate light look, like a shop shelf label. */
+:root{
+  --bg:#f6f4ee;
+  --card:#ffffff;
+  --ink:#1d2621;
+  --muted:#5f6b63;
+  --line:#dcd8cc;
+  --forest:#1f5c3f;
+  --forest-ink:#ffffff;
+  --red:#b3362b;
+  --red-soft:#f8e3df;
+  --amber:#b7791f;
+  --amber-soft:#fbf0d9;
+  --green:#2e7d4f;
+  --green-soft:#e1f1e7;
+  --scan-dark:#101512;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+html,body{background:var(--bg);color:var(--ink);height:100%}
+body{font-family:var(--font);font-size:16px;line-height:1.45}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+img{max-width:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--forest);outline-offset:2px}
+
+.app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding-inline:16px;padding-block:0 24px}
+.top{display:flex;justify-content:space-between;align-items:center;padding-block:14px 10px}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;user-select:none;-webkit-user-select:none;background:none;border:0;padding:4px 0}
+.brand .leaf{width:22px;height:22px;border-radius:50% 0 50% 0;background:var(--forest);display:inline-block;transform:rotate(-10deg)}
+.session{font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+.screen{display:flex;flex-direction:column;gap:16px;flex:1}
+h1{font-size:26px;line-height:1.15;margin:8px 0 0;text-wrap:balance}
+.lead{color:var(--muted);margin:0}
+label{font-weight:600;font-size:14px}
+input[type=text]{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.btn{border:0;border-radius:12px;padding:14px 18px;font-weight:700;font-size:16px;background:var(--card);border:1px solid var(--line)}
+.btn.primary{background:var(--forest);color:var(--forest-ink);border-color:var(--forest)}
+.btn.block{width:100%}
+.btn.small{padding:8px 12px;font-size:14px;font-weight:600;border-radius:9px}
+
+/* scan */
+.viewfinder{position:relative;border-radius:18px;overflow:hidden;background:var(--scan-dark);aspect-ratio:3/4;max-width:100%}
+.viewfinder video{width:100%;height:100%;object-fit:cover;display:block}
+.frame{position:absolute;left:12%;right:12%;top:38%;height:22%;border:3px solid rgba(255,255,255,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.frame::after{content:"";position:absolute;left:6%;right:6%;top:50%;height:2px;background:#ff5a4e;box-shadow:0 0 8px #ff5a4e;animation:sweep 1.6s ease-in-out infinite}
+@keyframes sweep{0%,100%{transform:translateY(-28px)}50%{transform:translateY(28px)}}
+.vf-msg{position:absolute;left:12px;right:12px;bottom:12px;color:#fff;font-size:14px;text-align:center;text-shadow:0 1px 3px #000}
+.hint{text-align:center;color:var(--muted);margin:0;font-size:15px}
+
+/* result */
+.verdict{border-radius:16px;padding:16px 16px 14px;display:grid;gap:4px}
+.verdict .lvl{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.verdict .title{font-size:22px;font-weight:800;line-height:1.2}
+.v-red{background:var(--red-soft);border:2px solid var(--red)} .v-red .lvl{color:var(--red)}
+.v-amber{background:var(--amber-soft);border:2px solid var(--amber)} .v-amber .lvl{color:var(--amber)}
+.v-green{background:var(--green-soft);border:2px solid var(--green)} .v-green .lvl{color:var(--green)}
+.product{font-size:18px;font-weight:700;margin:0}
+.reason{margin:0;color:var(--ink)}
+.tip{margin:0;padding:10px 12px;background:var(--card);border:1px dashed var(--line);border-radius:10px;font-size:15px}
+.section-h{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 -6px}
+.alts{display:grid;gap:10px}
+.alt{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%}
+.alt span:first-child{min-width:0}
+.chip{font-size:12px;font-weight:700;padding:4px 8px;border-radius:999px;white-space:nowrap}
+.chip.green{background:var(--green-soft);color:var(--green)}
+.chip.amber{background:var(--amber-soft);color:var(--amber)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row .btn{flex:1 1 140px}
+
+/* map sheet */
+.sheet{position:fixed;inset:0;background:rgba(16,21,18,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding-top:env(safe-area-inset-top,0px)}
+.sheet-card{background:var(--card);width:100%;max-width:480px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;max-height:90%;overflow:auto}
+.sheet-card h2{margin:0;font-size:20px}
+.map-img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+.map-missing{border:2px dashed var(--line);border-radius:10px;padding:18px;color:var(--muted);font-size:14px;text-align:center}
+.credit{font-size:12px;color:var(--muted);margin:0}
+
+/* test menu */
+.menu-card h2{margin:0;font-size:18px}
+.menu-list{display:grid;gap:8px}
+.menu-list button{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;gap:8px}
+.menu-list .code{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.small{font-size:13px;color:var(--muted);margin:0}
+textarea{width:100%;min-height:120px;font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:30}
+
+@media (prefers-reduced-motion:reduce){.frame::after{animation:none}}
+</style>
+
+<div class="app">
+  <div class="top">
+    <button class="brand" id="brand" type="button" aria-label="Forest Check"><span class="leaf" aria-hidden="true"></span>Forest Check</button>
+    <span class="session" id="sessionLabel"></span>
+  </div>
+
+  <!-- START (facilitator sets up a participant) -->
+  <section class="screen" id="startScreen">
+    <h1>Is it linked to deforestation?</h1>
+    <p class="lead">Scan a product's barcode to check its palm oil, cocoa or coffee, and see certified alternatives.</p>
+    <label for="pid">Participant code</label>
+    <input type="text" id="pid" value="P1" autocomplete="off" autocapitalize="characters">
+    <button class="btn primary block" id="startBtn" type="button">Start scanning</button>
+    <p class="small">Facilitator: tap the Forest Check name three times at any point to open the test menu.</p>
+  </section>
+
+  <!-- SCAN -->
+  <section class="screen" id="scanScreen" hidden>
+    <div class="viewfinder">
+      <video id="video" playsinline muted></video>
+      <div class="frame" aria-hidden="true"></div>
+      <div class="vf-msg" id="vfMsg">Starting camera…</div>
+    </div>
+    <p class="hint">Point the camera at the barcode on the back of the pack.</p>
+  </section>
+
+  <!-- RESULT -->
+  <section class="screen" id="resultScreen" hidden aria-live="polite">
+    <div class="verdict" id="verdict"><span class="lvl" id="vLevel"></span><span class="title" id="vTitle"></span></div>
+    <p class="product" id="rName"></p>
+    <p class="reason" id="rReason"></p>
+    <p class="tip" id="rTip"></p>
+    <p class="section-h" id="altHead" hidden>Better options on this shelf</p>
+    <div class="alts" id="alts"></div>
+    <div class="row">
+      <button class="btn" id="mapBtn" type="button">Why it matters</button>
+      <button class="btn primary" id="nextBtn" type="button">Scan next</button>
+    </div>
+  </section>
+</div>
+
+<!-- MAP SHEET -->
+<div class="sheet" id="mapSheet" hidden role="dialog" aria-modal="true" aria-labelledby="mapTitle">
+  <div class="sheet-card">
+    <h2 id="mapTitle"></h2>
+    <p class="reason" id="mapText"></p>
+    <img class="map-img" id="mapImg" alt="">
+    <div class="map-missing" id="mapMissing" hidden></div>
+    <p class="credit" id="mapCredit"></p>
+    <button class="btn primary block" id="mapClose" type="button">Close</button>
+  </div>
+</div>
+
+<!-- TEST MENU (facilitator only) -->
+<div class="sheet" id="menuSheet" hidden role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+  <div class="sheet-card menu-card">
+    <h2 id="menuTitle">Test menu</h2>
+    <p class="small" id="menuStats"></p>
+    <p class="small"><strong>Pretend scan</strong> (use if a barcode won't read):</p>
+    <div class="menu-list" id="menuProducts"></div>
+    <p class="small" id="lastUnknown"></p>
+    <div class="row">
+      <button class="btn small" id="exportBtn" type="button">Export log (CSV)</button>
+      <button class="btn small" id="copyBtn" type="button">Copy log</button>
+    </div>
+    <textarea id="copyBox" hidden readonly aria-label="Log as CSV"></textarea>
+    <div class="row">
+      <button class="btn small" id="endBtn" type="button">End participant</button>
+      <button class="btn small" id="clearBtn" type="button">Delete all data</button>
+    </div>
+    <button class="btn primary block" id="menuClose" type="button">Close</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* =====================================================================
+   1. PRODUCT LIST: replace these placeholders with your real products.
+   - barcode: the number under the barcode (EAN-13 is usually 13 digits)
+   - level: "red"   = contains palm oil / cocoa / coffee, no certification
+            "amber" = certified (e.g. RSPO, Rainforest Alliance)
+            "green" = none of these ingredients
+   - commodity: "palm oil", "cocoa", "coffee" or "" (decides which map shows)
+   - alternatives: barcodes of better products that are on your shelf
+   ===================================================================== */
+const PRODUCTS = [
+  {barcode:"1000000000011", name:"Chocolate bar A (placeholder)", level:"red",   commodity:"cocoa",
+   reason:"Contains cocoa and vegetable oil (palm). No certification is shown on the pack.",
+   tip:"Look for the Rainforest Alliance frog seal or an RSPO logo on the back.", alternatives:["1000000000012"]},
+  {barcode:"1000000000012", name:"Chocolate bar B (placeholder)", level:"amber", commodity:"cocoa",
+   reason:"Cocoa is Rainforest Alliance certified.",
+   tip:"The green frog seal on the back shows the certification.", alternatives:[]},
+  {barcode:"1000000000021", name:"Biscuits A (placeholder)", level:"red", commodity:"palm oil",
+   reason:"Contains 'vegetable oil', which is palm oil here. No certification stated.",
+   tip:"Palm oil often hides as 'vegetable oil'. Look for 'RSPO' or 'certified sustainable palm oil'.", alternatives:["1000000000022","1000000000023"]},
+  {barcode:"1000000000022", name:"Biscuits B (placeholder)", level:"amber", commodity:"palm oil",
+   reason:"Uses RSPO certified sustainable palm oil.",
+   tip:"Look for the RSPO trademark near the ingredients.", alternatives:[]},
+  {barcode:"1000000000023", name:"Biscuits C (placeholder)", level:"green", commodity:"",
+   reason:"Made with butter and sunflower oil. No palm oil, cocoa or coffee.",
+   tip:"Check the ingredients list for oils: here none are palm-based.", alternatives:[]},
+  {barcode:"1000000000031", name:"Instant noodles A (placeholder)", level:"red", commodity:"palm oil",
+   reason:"Noodles are fried in palm oil. No certification stated.",
+   tip:"Look for 'RSPO' or 'sustainably sourced palm oil' on the pack.", alternatives:["1000000000032"]},
+  {barcode:"1000000000032", name:"Instant noodles B (placeholder)", level:"amber", commodity:"palm oil",
+   reason:"Palm oil is RSPO certified.",
+   tip:"The RSPO logo is printed beside the ingredients.", alternatives:[]},
+  {barcode:"1000000000041", name:"Instant coffee A (placeholder)", level:"red", commodity:"coffee",
+   reason:"Coffee with no certification stated.",
+   tip:"Look for Rainforest Alliance or Fairtrade marks on coffee.", alternatives:["1000000000042"]},
+  {barcode:"1000000000042", name:"Instant coffee B (placeholder)", level:"amber", commodity:"coffee",
+   reason:"Coffee is Rainforest Alliance certified.",
+   tip:"The frog seal shows the certification.", alternatives:[]},
+  {barcode:"1000000000051", name:"Spread A (placeholder)", level:"red", commodity:"palm oil",
+   reason:"Contains palm oil with no certification stated.",
+   tip:"Look for 'RSPO' or 'palm oil free' on the label.", alternatives:["1000000000052"]},
+  {barcode:"1000000000052", name:"Spread B (placeholder)", level:"green", commodity:"",
+   reason:"Palm-oil-free spread.",
+   tip:"'Palm oil free' is printed on the front.", alternatives:[]},
+  {barcode:"1000000000061", name:"Crackers A (placeholder)", level:"amber", commodity:"palm oil",
+   reason:"Uses RSPO certified palm oil.",
+   tip:"Look for the RSPO trademark.", alternatives:[]}
+];
+
+/* =====================================================================
+   2. MAPS: put your screenshots in a "maps" folder next to this file.
+   ===================================================================== */
+const MAPS = {
+  "palm oil": {title:"Where palm oil comes from", img:"maps/palm-oil.png",
+    text:"Most of the world's palm oil is grown in Indonesia and Malaysia, where land clearing for new plantations has been linked to forest loss and fire.",
+    credit:"Map: add your screenshot and its source (e.g. NASA FIRMS or Global Forest Watch)."},
+  "cocoa": {title:"Where cocoa comes from", img:"maps/cocoa.png",
+    text:"Most cocoa is grown in West Africa, where farms have expanded into forests.",
+    credit:"Map: add your screenshot and its source (e.g. Global Forest Watch)."},
+  "coffee": {title:"Where coffee comes from", img:"maps/coffee.png",
+    text:"Coffee is grown across the tropics, and new farms can replace forest.",
+    credit:"Map: add your screenshot and its source."},
+  "": {title:"Why it matters", img:"",
+    text:"This product has no palm oil, cocoa or coffee, the ingredients most linked to tropical deforestation.",
+    credit:""}
+};
+
+const LEVELS = {
+  red:   {cls:"v-red",   label:"Not certified", title:"Linked to deforestation risk"},
+  amber: {cls:"v-amber", label:"Certified",     title:"Certified sustainable source"},
+  green: {cls:"v-green", label:"Low risk",      title:"No high-risk ingredients"}
+};
+
+/* ===================================================================== */
+const $ = id => document.getElementById(id);
+const STORE = "forestcheck-log-v1";
+let log = []; try { log = JSON.parse(localStorage.getItem(STORE) || "[]") || []; } catch(e) { log = []; }
+let participant = "", current = null, stream = null, detector = null, scanning = false, audio = null, lastUnknown = "";
+
+const norm = code => String(code || "").replace(/\D/g, "").replace(/^0+/, "");
+const find = code => PRODUCTS.find(p => norm(p.barcode) === norm(code));
+
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(log)); } catch(e) {} }
+function record(event, extra){
+  const p = extra && extra.product;
+  log.push({time:new Date().toISOString(), participant, event,
+    barcode:p ? p.barcode : (extra && extra.barcode) || "", product:p ? p.name : "",
+    level:p ? p.level : "", detail:(extra && extra.detail) || ""});
+  save(); updateSession();
+}
+function updateSession(){
+  const n = log.filter(r => r.participant === participant && r.event === "scan").length;
+  $("sessionLabel").textContent = participant ? participant + " · " + n + " scans" : "";
+}
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,2200); }
+function show(id){ ["startScreen","scanScreen","resultScreen"].forEach(s => $(s).hidden = (s !== id)); window.scrollTo(0,0); }
+
+/* ---------- sound + vibration ---------- */
+function ensureAudio(){ try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); } catch(e) {} }
+function tone(freq, start, dur, type, vol){
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, audio.currentTime + start);
+  g.gain.exponentialRampToValueAtTime(vol, audio.currentTime + start + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + start + dur);
+  o.connect(g).connect(audio.destination); o.start(audio.currentTime + start); o.stop(audio.currentTime + start + dur + 0.05);
+}
+function feedback(level){
+  if (!audio) return;
+  try {
+    if (level === "red") {
+      tone(110, 0, 0.32, "square", 0.25); tone(110, 0.42, 0.32, "square", 0.25);
+      if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+    } else {
+      tone(880, 0, 0.35, "sine", 0.3); tone(1318, 0.14, 0.45, "sine", 0.25);
+    }
+  } catch(e) {}
+}
+
+/* ---------- camera + barcode reading ---------- */
+async function startCamera(){
+  scanning = true;
+  $("vfMsg").textContent = "Starting camera…";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $("vfMsg").textContent = "Camera not available here. Use the test menu to pretend-scan."; return;
+  }
+  try {
+    if (!stream) {
+      stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}, width:{ideal:1280}, height:{ideal:720}}, audio:false});
+      $("video").srcObject = stream;
+    }
+    await $("video").play();
+  } catch(e) {
+    $("vfMsg").textContent = "Camera blocked (" + (e.name || "error") + "). Allow camera access, or use the test menu."; return;
+  }
+  if (!("BarcodeDetector" in window)) {
+    $("vfMsg").textContent = "This browser can't read barcodes. Use Chrome on Android, or the test menu."; return;
+  }
+  if (!detector) {
+    try {
+      const supported = await BarcodeDetector.getSupportedFormats();
+      const wanted = ["ean_13","ean_8","upc_a","upc_e","code_128"].filter(f => supported.includes(f));
+      detector = new BarcodeDetector({formats: wanted.length ? wanted : undefined});
+    } catch(e) { $("vfMsg").textContent = "Barcode reader failed to start. Use the test menu."; return; }
+  }
+  $("vfMsg").textContent = "Looking for a barcode…";
+  loop();
+}
+async function loop(){
+  if (!scanning || $("scanScreen").hidden) return;
+  try {
+    const found = await detector.detect($("video"));
+    if (found.length && scanning) { handleCode(found[0].rawValue, "camera"); return; }
+  } catch(e) {}
+  setTimeout(loop, 200);
+}
+function stopScanning(){ scanning = false; }
+
+function handleCode(code, source){
+  const p = find(code);
+  if (!p) {
+    lastUnknown = code;
+    record("unknown_barcode", {barcode:code, detail:source});
+    $("vfMsg").textContent = "Not in this prototype's list (" + code + "). Try another product.";
+    if (source === "camera") { setTimeout(() => { if (scanning) loop(); }, 1500); }
+    return;
+  }
+  stopScanning();
+  record("scan", {product:p, detail:source});
+  showResult(p);
+}
+
+/* ---------- result ---------- */
+function showResult(p){
+  current = p;
+  const L = LEVELS[p.level];
+  $("verdict").className = "verdict " + L.cls;
+  $("vLevel").textContent = L.label;
+  $("vTitle").textContent = L.title;
+  $("rName").textContent = p.name;
+  $("rReason").textContent = p.reason;
+  $("rTip").textContent = p.tip;
+  const alts = (p.alternatives || []).map(find).filter(Boolean);
+  $("alts").replaceChildren();
+  $("altHead").hidden = !alts.length;
+  alts.forEach(a => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "alt";
+    const n = document.createElement("span"); n.textContent = a.name;
+    const c = document.createElement("span"); c.className = "chip " + a.level; c.textContent = LEVELS[a.level].label;
+    b.append(n, c);
+    b.addEventListener("click", () => { record("alternative_tap", {product:a, detail:"from " + p.name}); feedback(a.level); showResult(a); });
+    $("alts").append(b);
+  });
+  if (alts.length) record("alternatives_shown", {product:p, detail:alts.map(a => a.name).join(" | ")});
+  show("resultScreen");
+  feedback(p.level);
+}
+
+/* ---------- map ---------- */
+function openMap(){
+  const m = MAPS[current ? current.commodity : ""] || MAPS[""];
+  $("mapTitle").textContent = m.title; $("mapText").textContent = m.text; $("mapCredit").textContent = m.credit;
+  const img = $("mapImg"), miss = $("mapMissing");
+  if (m.img) {
+    img.hidden = false; miss.hidden = true; img.alt = m.title;
+    img.onerror = () => { img.hidden = true; miss.hidden = false; miss.textContent = "Map image not added yet. Save your screenshot as " + m.img + "."; };
+    img.src = m.img;
+  } else { img.hidden = true; miss.hidden = true; }
+  $("mapSheet").hidden = false;
+  record("map_open", {product:current, detail:current ? current.commodity : ""});
+}
+$("mapBtn").addEventListener("click", openMap);
+$("mapClose").addEventListener("click", () => { $("mapSheet").hidden = true; record("map_close", {product:current}); });
+
+/* ---------- flow ---------- */
+$("startBtn").addEventListener("click", () => {
+  ensureAudio();
+  participant = ($("pid").value || "").trim().toUpperCase() || "P?";
+  record("session_start");
+  show("scanScreen"); startCamera();
+});
+$("nextBtn").addEventListener("click", () => { record("scan_next", {product:current}); current = null; show("scanScreen"); startCamera(); });
+
+/* ---------- facilitator test menu: triple-tap the name ---------- */
+let taps = [];
+$("brand").addEventListener("click", () => {
+  const now = Date.now(); taps = taps.filter(t => now - t < 900); taps.push(now);
+  if (taps.length >= 3) { taps = []; openMenu(); }
+});
+function openMenu(){
+  const n = log.filter(r => r.participant === participant).length;
+  $("menuStats").textContent = (participant ? "Current: " + participant + " · " : "") + log.length + " log rows in total (" + n + " for this participant).";
+  $("lastUnknown").textContent = lastUnknown ? "Last unknown barcode: " + lastUnknown + " (copy it into the product list)" : "";
+  $("menuProducts").replaceChildren();
+  PRODUCTS.forEach(p => {
+    const b = document.createElement("button"); b.type = "button";
+    const n = document.createElement("span"); n.textContent = p.name;
+    const c = document.createElement("span"); c.className = "code"; c.textContent = p.barcode;
+    b.append(n, c);
+    b.addEventListener("click", () => {
+      $("menuSheet").hidden = true;
+      if (!participant) { toast("Start a participant first."); return; }
+      ensureAudio(); stopScanning(); handleCode(p.barcode, "manual");
+    });
+    $("menuProducts").append(b);
+  });
+  $("copyBox").hidden = true;
+  $("menuSheet").hidden = false;
+}
+$("menuClose").addEventListener("click", () => { $("menuSheet").hidden = true; });
+
+function toCSV(){
+  const cols = ["time","participant","event","barcode","product","level","detail"];
+  const esc = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  return [cols.join(",")].concat(log.map(r => cols.map(c => esc(r[c])).join(","))).join("\n");
+}
+$("exportBtn").addEventListener("click", () => {
+  if (!log.length) { toast("No data yet."); return; }
+  try {
+    const blob = new Blob([toCSV()], {type:"text/csv"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "forest-check-log-" + new Date().toISOString().slice(0,16).replace(/[:T]/g,"-") + ".csv";
+    document.body.append(a); a.click(); a.remove();
+    toast("Log downloaded.");
+  } catch(e) { toast("Download blocked. Use Copy log instead."); }
+});
+$("copyBtn").addEventListener("click", () => {
+  const csv = toCSV(), box = $("copyBox");
+  const fallback = () => { box.hidden = false; box.value = csv; box.focus(); box.select(); toast("Select all and copy from the box."); };
+  try { navigator.clipboard.writeText(csv).then(() => toast("Log copied."), fallback); } catch(e) { fallback(); }
+});
+$("endBtn").addEventListener("click", () => {
+  if (participant) record("session_end");
+  stopScanning(); participant = ""; current = null; updateSession();
+  const m = $("pid").value.match(/(\D*)(\d+)/); if (m) $("pid").value = m[1] + (Number(m[2]) + 1);
+  $("menuSheet").hidden = true; show("startScreen"); toast("Participant ended. Ready for the next one.");
+});
+$("clearBtn").addEventListener("click", () => {
+  const b = $("clearBtn");
+  if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Delete all data"; }, 3000); return; }
+  log = []; save(); b.dataset.armed = ""; b.textContent = "Delete all data"; openMenu(); toast("All data deleted.");
+});
+
+updateSession();
+</script>
+
+</body>
+</html>
